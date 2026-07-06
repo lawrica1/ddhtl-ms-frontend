@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#1F3864" />
+    <meta name="description" content="Document Digitisation, HTR & Land Title Declaration Management System — Civil Status Registry Buea, Cameroon" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="DDHTL-MS" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    
+    <!-- Google Fonts for Certificate templates: EB Garamond (headings) & Courier Prime (typewriter text) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400..800;1,400..800&family=Courier+Prime:ital,wght@0,400;0,700;1,400;1,700&display=swap" rel="stylesheet">
+    
+    <title>DDHTL-MS</title>
+    <!--
+      Synchronous noop placeholders for React Fast Refresh globals.
+      @vitejs/plugin-react injects these via a <script type="module"> preamble,
+      but that preamble races against app module loading. Setting them here
+      synchronously (before any module executes) prevents the
+      "@vitejs/plugin-react can't detect preamble" error when there is a stale
+      service worker or slow /@react-refresh response. The preamble overwrites
+      these with the real implementations when /@react-refresh loads.
+    -->
+    <script>
+      window.$RefreshReg$ = window.$RefreshReg$ || function() {};
+      window.$RefreshSig$ = window.$RefreshSig$ || function() { return function(t) { return t; }; };
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>
