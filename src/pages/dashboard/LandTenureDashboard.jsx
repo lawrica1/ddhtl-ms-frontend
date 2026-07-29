@@ -71,8 +71,8 @@ export default function LandTenureDashboard() {
     fetchRecent();
   }, []);
 
-  const isAdminOrClerk = ['admin', 'clerk'].includes(user?.role);
-  const isAdminOrArchivist = ['admin', 'archivist'].includes(user?.role);
+  const isAdminOrVerifier = ['admin', 'verifier'].includes(user?.role);
+  const isAdminOrFieldAgent = ['admin', 'field_agent'].includes(user?.role);
 
   return (
     <div className="space-y-6">
@@ -94,8 +94,8 @@ export default function LandTenureDashboard() {
         <h3 className="text-sm font-bold text-gray-700 mb-3">Quick Actions</h3>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
           <QuickAction to="/land-titles" icon="🏡" label="Land Titles" />
-          {isAdminOrClerk && <QuickAction to="/land-titles/new" icon="📄" label="New Certificate" />}
-          {isAdminOrArchivist && <QuickAction to="/htr/upload" icon="📷" label="HTR Upload" />}
+          {isAdminOrVerifier && <QuickAction to="/land-titles/new" icon="📄" label="New Certificate" />}
+          {isAdminOrFieldAgent && <QuickAction to="/htr/upload" icon="📷" label="HTR Upload" />}
           <QuickAction to="/land-titles" icon="🔍" label="Search Titles" />
         </div>
       </div>

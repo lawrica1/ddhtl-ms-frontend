@@ -30,8 +30,8 @@ export default defineConfig({
     ],
   },
   server: {
-    port: 5174,
-    strictPort: false,
+    port: 5175,
+    strictPort: true,
     hmr: {
       protocol: 'ws',
       host: 'localhost',
@@ -40,6 +40,17 @@ export default defineConfig({
       '/api': {
         target: 'http://localhost:8000',
         changeOrigin: true,
+        timeout: 180000,
+        proxyTimeout: 180000,
+        configure: (proxy) => {
+          proxy.on('proxyReq', (proxyReq) => {
+            // Remove content-length limit issues
+            proxyReq.setHeader('connection', 'keep-alive');
+          });
+          proxy.on('error', (err) => {
+            console.error('[proxy error]', err.message);
+          });
+        },
       },
     },
   },

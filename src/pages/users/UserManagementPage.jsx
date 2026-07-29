@@ -6,9 +6,7 @@ import toast from 'react-hot-toast';
 import api from '../../services/api';
 import SkeletonLoader from '../../components/common/SkeletonLoader';
 
-const ROLE_BADGE = { admin: 'badge-red', clerk: 'badge-blue', archivist: 'badge-green' };
-const INST_BADGE = { civil_status: 'badge-blue', land_tenure: 'badge-green', both: 'badge-gray' };
-const INST_LABEL = { civil_status: 'Civil Status', land_tenure: 'Land Tenure', both: 'Both' };
+const ROLE_BADGE = { admin: 'badge-red', verifier: 'badge-blue', field_agent: 'badge-green' };
 
 export default function UserManagementPage() {
   const { t } = useTranslation();
@@ -17,8 +15,7 @@ export default function UserManagementPage() {
   const [showForm, setShowForm] = useState(false);
   const [editUser, setEditUser] = useState(null);
 
-  const { register, handleSubmit, reset, watch, formState: { errors, isSubmitting } } = useForm();
-  const selectedRole = watch('role');
+  const { register, handleSubmit, reset, formState: { errors, isSubmitting } } = useForm();
 
   const fetchUsers = async () => {
     setLoading(true);
@@ -34,7 +31,7 @@ export default function UserManagementPage() {
 
   useEffect(() => { fetchUsers(); }, []);
 
-  const openCreate = () => { setEditUser(null); reset({ role: 'clerk', institution: 'civil_status' }); setShowForm(true); };
+  const openCreate = () => { setEditUser(null); reset({ role: 'verifier', institution: 'land_tenure' }); setShowForm(true); };
   const openEdit = (user) => {
     setEditUser(user);
     reset({ fullName: user.fullName, email: user.email, role: user.role, isActive: user.isActive, preferredLanguage: user.preferredLanguage, institution: user.institution });
@@ -117,23 +114,12 @@ export default function UserManagementPage() {
                 <label className="label">{t('users.role')} *</label>
                 <select {...register('role', { required: true })} className="input-field">
                   <option value="admin">{t('users.roles.admin')}</option>
-                  <option value="clerk">{t('users.roles.clerk')}</option>
-                  <option value="archivist">{t('users.roles.archivist')}</option>
+                  <option value="verifier">{t('users.roles.verifier')}</option>
+                  <option value="field_agent">{t('users.roles.field_agent')}</option>
                 </select>
               </div>
-              <div>
-                <label className="label">Institution *</label>
-                <select {...register('institution', { required: true })} className="input-field">
-                  {selectedRole === 'admin' ? (
-                    <option value="both">⚖️ Both (Admin)</option>
-                  ) : (
-                    <>
-                      <option value="civil_status">📜 Civil Status Office</option>
-                      <option value="land_tenure">🏡 Regional Land Tenure Office</option>
-                    </>
-                  )}
-                </select>
-              </div>
+              {/* Single-institution deployment (Land Tenure registry only) — no picker needed */}
+              <input type="hidden" value="land_tenure" {...register('institution')} />
               {editUser && (
                 <div className="flex items-center gap-2">
                   <input type="checkbox" id="isActive" {...register('isActive')} />
@@ -161,7 +147,6 @@ export default function UserManagementPage() {
                   <th className="text-left px-4 py-3 font-medium text-gray-600">{t('users.fullName')}</th>
                   <th className="text-left px-4 py-3 font-medium text-gray-600">{t('users.username')}</th>
                   <th className="text-left px-4 py-3 font-medium text-gray-600">{t('users.role')}</th>
-                  <th className="text-left px-4 py-3 font-medium text-gray-600">Institution</th>
                   <th className="text-left px-4 py-3 font-medium text-gray-600">{t('users.status')}</th>
                   <th className="text-left px-4 py-3 font-medium text-gray-600">{t('users.lastLogin')}</th>
                   <th className="text-right px-4 py-3 font-medium text-gray-600">{t('common.actions')}</th>
@@ -177,9 +162,6 @@ export default function UserManagementPage() {
                     <td className="px-4 py-3 font-mono text-xs">{u.username}</td>
                     <td className="px-4 py-3">
                       <span className={`badge ${ROLE_BADGE[u.role] || 'badge-gray'}`}>{t(`users.roles.${u.role}`)}</span>
-                    </td>
-                    <td className="px-4 py-3">
-                      <span className={`badge ${INST_BADGE[u.institution] || 'badge-gray'}`}>{INST_LABEL[u.institution] || u.institution}</span>
                     </td>
                     <td className="px-4 py-3">
                       <span className={`badge ${u.isActive ? 'badge-green' : 'badge-red'}`}>

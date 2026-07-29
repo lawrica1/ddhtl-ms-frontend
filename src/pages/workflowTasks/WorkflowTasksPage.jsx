@@ -25,7 +25,7 @@ export default function WorkflowTasksPage() {
   const [editTask, setEditTask] = useState(null);
   const [deleting, setDeleting] = useState(null);
 
-  const isAdminOrClerk = ['admin', 'clerk'].includes(user?.role);
+  const isAdminOrVerifier = ['admin', 'verifier'].includes(user?.role);
   const isAdmin = user?.role === 'admin';
 
   const [form, setForm] = useState({
@@ -176,7 +176,7 @@ export default function WorkflowTasksPage() {
           <h2 className="text-2xl font-black text-gray-900">{t('surveyTasks.title')}</h2>
           <p className="text-sm text-gray-500 mt-0.5">{t('surveyTasks.subtitle')}</p>
         </div>
-        {isAdminOrClerk && (
+        {isAdminOrVerifier && (
           <button
             onClick={() => { resetForm(); setShowCreate(true); }}
             className="btn-primary text-sm"
@@ -300,7 +300,7 @@ export default function WorkflowTasksPage() {
                     </td>
                     <td className="px-4 py-3 font-medium">{taskTypeLabel(task.taskType)}</td>
                     <td className="px-4 py-3">
-                      {isAdminOrClerk ? (
+                      {isAdminOrVerifier ? (
                         <select
                           value={task.status}
                           onChange={(e) => handleStatusChange(task._id, e.target.value)}
@@ -328,7 +328,7 @@ export default function WorkflowTasksPage() {
                           <a href={task.surveyReportUrl} target="_blank" rel="noopener noreferrer"
                             className="text-xs text-[#005730] hover:underline">PV PDF</a>
                         )}
-                        {isAdminOrClerk && (
+                        {isAdminOrVerifier && (
                           <button onClick={() => openEdit(task)} className="text-xs text-blue-600 hover:underline">Edit</button>
                         )}
                         {isAdmin && (

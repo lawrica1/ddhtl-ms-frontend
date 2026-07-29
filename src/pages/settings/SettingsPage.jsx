@@ -98,12 +98,10 @@ export default function SettingsPage() {
     ? user.fullName.split(' ').map((n) => n[0]).join('').toUpperCase().slice(0, 2)
     : '?';
 
-  const roleLabel = { admin: 'Administrator', clerk: 'Clerk', archivist: 'Archivist' }[user?.role] || user?.role;
-  const institutionLabel = {
-    both: 'System Administration',
-    land_tenure: 'Regional Land Tenure Office',
-    civil_status: 'Civil Status Office',
-  }[user?.institution] || user?.institution;
+  const roleLabel = user?.roleLabel
+    || { admin: 'Administrator', verifier: 'Verifier', field_agent: 'Field Agent' }[user?.role]
+    || user?.role;
+  const institutionLabel = user?.role === 'admin' ? 'System Administration' : 'Regional Land Tenure Office';
 
   return (
     <div className="space-y-4">

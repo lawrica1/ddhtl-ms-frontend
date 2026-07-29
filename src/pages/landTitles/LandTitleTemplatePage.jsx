@@ -4,8 +4,6 @@ import { useTranslation } from 'react-i18next';
 import { format } from 'date-fns';
 import toast from 'react-hot-toast';
 import api from '../../services/api';
-import html2canvas from 'html2canvas';
-import { jsPDF } from 'jspdf';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
 
 // All Cameroon regions and their departments
@@ -97,9 +95,9 @@ export default function LandTitleTemplatePage() {
   });
 
   const [loading, setLoading] = useState(false);
-  const [isGenerating, setIsGenerating] = useState(false);
-  const [generatingStatus, setGeneratingStatus] = useState('');
-  const [zoom, setZoom] = useState(0.7);
+  // Default to a larger, more readable zoom on wide screens; smaller
+  // viewports keep the previous compact default.
+  const [zoom, setZoom] = useState(() => (typeof window !== 'undefined' && window.innerWidth >= 1440 ? 1.2 : 0.7));
   const [expandedSections, setExpandedSections] = useState({
     registry: true,
     owner: true,
@@ -111,6 +109,13 @@ export default function LandTitleTemplatePage() {
   const [showSaveModal, setShowSaveModal] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [htrImageUrl, setHtrImageUrl] = useState('');
+  const [htrImageUrls, setHtrImageUrls] = useState([]); // all pages, for multi-page batches
+  const [compareMode, setCompareMode] = useState(false);
+  const [compareActivePage, setCompareActivePage] = useState(0);
+  // Snapshot of what the AI originally extracted, kept alongside the (editable)
+  // formData so we can diff "extracted" vs "verifier-confirmed" for CER on save.
+  const [originalHtrData, setOriginalHtrData] = useState(null);
+  const [htrFeedbackMeta, setHtrFeedbackMeta] = useState(null); // { confidences, overallConfidence, htrTimestamp }
   const [saveExtra, setSaveExtra] = useState({
     parcelNumber: '',
     ownerNIN: '',
@@ -159,6 +164,31 @@ export default function LandTitleTemplatePage() {
     east: htr.eastBoundary || '',
     west: htr.westBoundary || '',
     bulletin: htr.regionalBulletin || '',
+  });
+
+  // Inverse of mapHtrToFormData — reconstructs HTR-field-shaped values from the
+  // (possibly verifier-corrected) form, so they can be diffed against
+  // originalHtrData to measure Character Error Rate (CER) on save.
+  const mapFormDataToHtrFields = (fd) => ({
+    titleNumber: fd.certNo,
+    division: fd.division,
+    volumeNumber: fd.volume,
+    folioNumber: fd.folio,
+    referenceFileNumber: fd.fileRef,
+    applicationDate: fd.appDate,
+    visaDate: fd.visaDate,
+    ownerName: fd.ownerName,
+    ownerProfession: fd.profession,
+    ownerAddress: fd.address,
+    surveyPlanNumber: fd.surveyPlan,
+    surfaceArea: fd.area,
+    estimatedValue: fd.value,
+    occupiedSince: fd.occDate,
+    northBoundary: fd.north,
+    southBoundary: fd.south,
+    eastBoundary: fd.east,
+    westBoundary: fd.west,
+    regionalBulletin: fd.bulletin,
   });
 
   // Map API record fields to the template fields
@@ -228,6 +258,13 @@ export default function LandTitleTemplatePage() {
       const htr = location.state.htrData;
       setFormData(mapHtrToFormData(htr));
       setHtrImageUrl(location.state.imageUrl || '');
+      setHtrImageUrls(location.state.imageUrls?.length ? location.state.imageUrls : [location.state.imageUrl].filter(Boolean));
+      setOriginalHtrData(location.state.originalHtrData || htr);
+      setHtrFeedbackMeta({
+        confidences: location.state.confidences || null,
+        overallConfidence: location.state.overallConfidence ?? null,
+        htrTimestamp: location.state.htrTimestamp || Date.now(),
+      });
       setSaveExtra((prev) => ({
         ...prev,
         parcelNumber: htr.parcelNumber || htr.plotNumber || '',
@@ -307,8 +344,17 @@ export default function LandTitleTemplatePage() {
       const htr = data.extractedData || {};
       const mapped = mapHtrToFormData(htr);
       setFormData(mapped);
+      setOriginalHtrData(htr);
+      setHtrFeedbackMeta({
+        confidences: data.confidences || null,
+        overallConfidence: data.overallConfidence ?? null,
+        htrTimestamp: Date.now(),
+      });
 
-      if (data.imageUrl) setHtrImageUrl(data.imageUrl);
+      if (data.imageUrl) {
+        setHtrImageUrl(data.imageUrl);
+        setHtrImageUrls([data.imageUrl]);
+      }
 
       // Auto-detect region from extracted division
       const region = findRegionForDivision(mapped.division);
@@ -375,6 +421,29 @@ export default function LandTitleTemplatePage() {
 
       const { data } = await api.post('/land-titles', payload);
       toast.success('Land title created successfully!');
+
+      // Record AI-vs-verified feedback (Character Error Rate) for documents that
+      // went through HTR — fire-and-forget, never blocks the save flow.
+      if (originalHtrData && htrImageUrl) {
+        api.post('/htr/feedback', {
+          documentType: 'land_title',
+          imageUrl: htrImageUrl,
+          originalValues: originalHtrData,
+          finalValues: mapFormDataToHtrFields(formData),
+          confidences: htrFeedbackMeta?.confidences || undefined,
+          overallConfidence: htrFeedbackMeta?.overallConfidence ?? undefined,
+          savedDocumentId: data._id || data.id,
+          reviewDurationMs: htrFeedbackMeta?.htrTimestamp ? Date.now() - htrFeedbackMeta.htrTimestamp : undefined,
+        }).then(({ data: fb }) => {
+          if (fb.characterErrorRate != null) {
+            toast.success(
+              `AI reading accuracy for this document: ${Math.round((1 - fb.characterErrorRate) * 100)}% (CER ${(fb.characterErrorRate * 100).toFixed(1)}%)`,
+              { duration: 6000 }
+            );
+          }
+        }).catch(() => {});
+      }
+
       setShowSaveModal(false);
       navigate(`/land-titles/${data._id || data.id}/template`);
     } catch (err) {
@@ -535,48 +604,16 @@ export default function LandTitleTemplatePage() {
   }, [formData]);
 
   // Print PDF generator
-  const generatePDF = async () => {
-    const pages = document.querySelectorAll('.cert-page');
-    setIsGenerating(true);
-    setGeneratingStatus(t('certGenerator.assemblingPdf'));
-
-    try {
-      const pdf = new jsPDF({
-        orientation: 'portrait',
-        unit: 'mm',
-        format: 'a4'
-      });
-
-      for (let i = 0; i < pages.length; i++) {
-        setGeneratingStatus(t('certGenerator.processingPage', { current: i + 1, total: pages.length }));
-        const page = pages[i];
-
-        const canvas = await html2canvas(page, {
-          scale: 2,
-          useCORS: true,
-          logging: false,
-          allowTaint: true,
-          backgroundColor: '#fdfcf7'
-        });
-
-        const imgData = canvas.toDataURL('image/jpeg', 0.95);
-        
-        if (i > 0) {
-          pdf.addPage();
-        }
-
-        pdf.addImage(imgData, 'JPEG', 0, 0, 210, 297);
-      }
-
-      setGeneratingStatus(t('certGenerator.downloadingFile'));
-      pdf.save(`Titre_Foncier_${formData.certNo || 'Draft'}.pdf`);
-      toast.success(t('common.download') + ' success');
-    } catch (err) {
-      console.error(err);
-      toast.error('An error occurred during PDF compilation: ' + err.message);
-    } finally {
-      setIsGenerating(false);
+  // Opens the browser's native print dialog over the certificate pages
+  // (already rendered with the final, verifier-confirmed data). Choosing
+  // "Save as PDF" there produces a real, text-based PDF — sharper and more
+  // reliable than rasterizing the DOM through html2canvas.
+  const generatePDF = () => {
+    if (compareMode) {
+      toast.error('Switch back to the certificate preview before printing — exit "Compare with Original Photo" mode first.');
+      return;
     }
+    window.print();
   };
 
   const previewHeight = (1122.5 * 4 + 30 * 3) * zoom + 60;
@@ -618,10 +655,10 @@ export default function LandTitleTemplatePage() {
           position: absolute;
           top: 50%;
           left: 50%;
-          width: 400px;
-          height: 400px;
+          width: 560px;
+          height: 560px;
           transform: translate(-50%, -50%);
-          background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" opacity="0.035"><circle cx="50" cy="50" r="45" fill="none" stroke="%231c2541" stroke-width="1.5"/><path d="M30 30 C30 30, 35 25, 50 25 C65 25, 70 30, 70 30 C70 55, 65 75, 50 85 C35 75, 30 55, 30 30 Z" fill="none" stroke="%231c2541" stroke-width="1.5"/><line x1="20" y1="80" x2="80" y2="20" stroke="%231c2541" stroke-width="1.5" /><line x1="80" y1="80" x2="20" y2="20" stroke="%231c2541" stroke-width="1.5" /><polygon points="50,40 52,45 57,45 53,48 55,53 50,50 45,53 47,48 43,45 48,45" fill="%231c2541"/></svg>');
+          background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" opacity="0.1"><circle cx="50" cy="50" r="45" fill="none" stroke="%231c2541" stroke-width="1.5"/><path d="M30 30 C30 30, 35 25, 50 25 C65 25, 70 30, 70 30 C70 55, 65 75, 50 85 C35 75, 30 55, 30 30 Z" fill="none" stroke="%231c2541" stroke-width="1.5"/><line x1="20" y1="80" x2="80" y2="20" stroke="%231c2541" stroke-width="1.5" /><line x1="80" y1="80" x2="20" y2="20" stroke="%231c2541" stroke-width="1.5" /><polygon points="50,40 52,45 57,45 53,48 55,53 50,50 45,53 47,48 43,45 48,45" fill="%231c2541"/></svg>');
           background-size: contain;
           background-repeat: no-repeat;
           pointer-events: none;
@@ -996,6 +1033,13 @@ export default function LandTitleTemplatePage() {
           width: 50%;
         }
 
+        /* Zero page margins so the browser has no room to draw its default
+           print header/footer (date, page title, URL, page number). */
+        @page {
+          size: A4 portrait;
+          margin: 0;
+        }
+
         /* Printing overrides */
         @media print {
           * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
@@ -1008,8 +1052,24 @@ export default function LandTitleTemplatePage() {
             padding: 0 !important;
           }
 
-          .app-header, .form-panel, .zoom-controls {
+          .app-header, .form-panel, .zoom-controls, .no-print {
             display: none !important;
+          }
+
+          /* The whole page also sits inside the app's global Layout shell
+             (top navbar + green nav sidebar + a height-constrained,
+             scrollable <main>) — without resetting those too, printing was
+             clipped to a single viewport-height "page" of content. */
+          .layout-shell {
+            display: block !important;
+            height: auto !important;
+            overflow: visible !important;
+          }
+
+          .layout-main {
+            overflow: visible !important;
+            height: auto !important;
+            padding: 0 !important;
           }
 
           .app-content {
@@ -1027,13 +1087,6 @@ export default function LandTitleTemplatePage() {
             display: block !important;
             width: 100% !important;
             height: auto !important;
-          }
-
-          .preview-wrapper {
-            display: block !important;
-            height: auto !important;
-            overflow: visible !important;
-            padding: 0 !important;
           }
 
           /* Reset the zoom so pages print at 100% scale */
@@ -1057,10 +1110,21 @@ export default function LandTitleTemplatePage() {
             overflow: visible !important;
             width: 210mm !important;
             height: 297mm !important;
+            /* Tighter margin frees up room for the larger text below
+               without pushing content past the physical page. */
+            padding: 12mm !important;
           }
 
           .cert-page:last-child {
             page-break-after: avoid !important;
+          }
+
+          /* Scale up all text so the printed/PDF certificate reads clearly
+             and the content fills the page instead of clustering at the top
+             with a large blank gap — zoom affects layout (unlike transform),
+             so spacing and margins grow proportionally too, not just glyphs. */
+          .cert-page-content {
+            zoom: 1.35;
           }
 
           .cert-page-border {
@@ -1070,7 +1134,7 @@ export default function LandTitleTemplatePage() {
       `}</style>
 
       {/* App Header */}
-      <header className="bg-[#0f172a] text-white px-6 py-3.5 flex justify-between items-center border-b-4 border-[#c69214] z-10">
+      <header className="app-header bg-[#0f172a] text-white px-6 py-3.5 flex justify-between items-center border-b-4 border-[#c69214] z-10">
         <div className="text-lg font-bold flex items-center gap-2.5">
           <svg width="24" height="24" viewBox="0 0 24 24" className="fill-[#fecb00]">
             <path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm0 6c1.66 0 3 1.34 3 3s-1.34 3-3 3-3-1.34-3-3 1.34-3 3-3zm-4 11c0-2.21 1.79-4 4-4s4 1.79 4 4v.2C14.75 18.75 13.43 19 12 19s-2.75-.25-4-.8v-.2z"/>
@@ -1087,23 +1151,28 @@ export default function LandTitleTemplatePage() {
           <button
             className="bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 font-semibold text-sm px-4 py-2 rounded-lg flex items-center gap-2 transition"
             onClick={generatePDF}
-            disabled={isGenerating}
+            title={t('certGenerator.printCertificate')}
           >
             📥 {t('certGenerator.generatePdf')}
           </button>
-          <button
-            className="bg-blue-600 hover:bg-blue-700 font-semibold text-sm px-4 py-2 rounded-lg flex items-center gap-2 transition"
-            onClick={() => window.print()}
-          >
-            🖨️ {t('certGenerator.printCertificate')}
-          </button>
+          {htrImageUrls.length > 0 && (
+            <button
+              className={`font-semibold text-sm px-4 py-2 rounded-lg flex items-center gap-2 transition ${
+                compareMode ? 'bg-amber-500 hover:bg-amber-600 text-slate-900' : 'bg-slate-700 hover:bg-slate-600'
+              }`}
+              onClick={() => setCompareMode((v) => !v)}
+              title="Compare the extracted fields against the original scanned document"
+            >
+              🔍 {compareMode ? 'Back to Certificate Preview' : 'Compare with Original Photo'}
+            </button>
+          )}
         </div>
       </header>
 
       {/* Main Content */}
-      <div className="flex flex-1 overflow-hidden h-[calc(100vh-64px)]">
+      <div className="app-content flex flex-1 overflow-hidden h-[calc(100vh-64px)]">
         {/* Left Form Panel */}
-        <aside className="w-[450px] bg-[#1e293b] text-slate-200 overflow-y-auto border-r border-[#334155] flex flex-col">
+        <aside className="form-panel w-[450px] bg-[#1e293b] text-slate-200 overflow-y-auto border-r border-[#334155] flex flex-col">
           <div className="px-5 py-4 border-b border-[#334155]">
             <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-400">
               {t('certGenerator.sidebarTitle')}
@@ -1356,24 +1425,56 @@ export default function LandTitleTemplatePage() {
         </aside>
 
         {/* Right Live Preview Area */}
-        <section className="flex-1 overflow-auto p-10 flex flex-col items-center bg-[#cbd5e1] relative">
-          
-          {/* Zoom Slider */}
-          <div className="fixed bottom-6 right-6 bg-slate-900/90 backdrop-blur-sm text-white px-4 py-2.5 rounded-full flex items-center gap-3 shadow-xl z-50">
-            <span className="text-xs font-medium text-slate-300">{t('certGenerator.zoom')}</span>
-            <input 
-              type="range" 
-              min="0.4" 
-              max="1.2" 
-              step="0.05" 
-              value={zoom} 
-              onChange={(e) => setZoom(parseFloat(e.target.value))} 
-              className="w-24 cursor-pointer accent-[#FCD116]" 
-            />
-            <span className="text-xs font-bold min-w-[32px] text-right">{Math.round(zoom * 100)}%</span>
-          </div>
+        <section className="preview-panel flex-1 overflow-auto p-10 flex flex-col items-center bg-[#cbd5e1] relative">
 
-          {/* Scale wrapper */}
+          {/* Zoom Slider — certificate preview only */}
+          {!compareMode && (
+            <div className="zoom-controls fixed bottom-6 right-6 bg-slate-900/90 backdrop-blur-sm text-white px-4 py-2.5 rounded-full flex items-center gap-3 shadow-xl z-50">
+              <span className="text-xs font-medium text-slate-300">{t('certGenerator.zoom')}</span>
+              <input
+                type="range"
+                min="0.4"
+                max="1.2"
+                step="0.05"
+                value={zoom}
+                onChange={(e) => setZoom(parseFloat(e.target.value))}
+                className="w-24 cursor-pointer accent-[#FCD116]"
+              />
+              <span className="text-xs font-bold min-w-[32px] text-right">{Math.round(zoom * 100)}%</span>
+            </div>
+          )}
+
+          {compareMode ? (
+            /* ── Original Document Viewer — compare extracted fields against the source scan ── */
+            <div className="w-full max-w-4xl flex flex-col items-center gap-4">
+              <div className="w-full bg-amber-50 border border-amber-200 rounded-lg px-4 py-3 text-sm text-amber-900 flex items-center gap-2">
+                ℹ️ Check each field in the left panel against the original document below before saving.
+              </div>
+              {htrImageUrls.length > 1 && (
+                <div className="flex gap-2 flex-wrap justify-center">
+                  {htrImageUrls.map((url, idx) => (
+                    <button
+                      key={url + idx}
+                      onClick={() => setCompareActivePage(idx)}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
+                        compareActivePage === idx ? 'bg-amber-500 text-slate-900' : 'bg-slate-700 text-slate-200 hover:bg-slate-600'
+                      }`}
+                    >
+                      Page {idx + 1}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <div className="w-full bg-white rounded-lg shadow-xl border border-slate-300 overflow-auto max-h-[calc(100vh-260px)]">
+                <img
+                  src={htrImageUrls[compareActivePage] || htrImageUrl}
+                  alt={`Original scanned document, page ${compareActivePage + 1}`}
+                  className="w-full h-auto object-contain"
+                />
+              </div>
+            </div>
+          ) : (
+          /* Scale wrapper */
           <div className="cert-height-wrapper w-full flex flex-col items-center transition-all duration-200" style={{ height: `${previewHeight}px` }}>
             <div
               className="cert-zoom-wrapper flex flex-col gap-8 origin-top"
@@ -1807,17 +1908,10 @@ export default function LandTitleTemplatePage() {
 
             </div>
           </div>
+          )}
 
         </section>
       </div>
-
-      {/* Loading PDF Generation Modal Overlay */}
-      {isGenerating && (
-        <div className="fixed inset-0 bg-slate-900/75 backdrop-blur-sm z-[1000] flex flex-col justify-center items-center text-white gap-4">
-          <div className="w-12 h-12 border-4 border-slate-300 border-t-white rounded-full animate-spin"></div>
-          <div className="text-lg font-semibold tracking-wide">{generatingStatus}</div>
-        </div>
-      )}
 
       {/* Save as Land Title Modal */}
       {showSaveModal && (

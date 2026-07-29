@@ -3,14 +3,12 @@ import LandTenureDashboard from './LandTenureDashboard';
 import AdminDashboard from './AdminDashboard';
 
 /**
- * Smart router — sends users to the dashboard that matches their institution.
- * - land_tenure   → LandTenureDashboard
- * - both (admin)  → AdminDashboard (overview)
- * - other         → LandTenureDashboard (default)
+ * Smart router — admins get the system-wide overview, everyone else the
+ * Land Tenure registry dashboard (single-institution deployment).
  */
 export default function DashboardPage() {
   const { user } = useAuth();
 
-  if (user?.institution === 'both') return <AdminDashboard />;
+  if (user?.role === 'admin') return <AdminDashboard />;
   return <LandTenureDashboard />;
 }

@@ -315,8 +315,8 @@
     "role": "Rôle",
     "roles": {
       "admin": "Administrateur",
-      "clerk": "Agent",
-      "archivist": "Archiviste"
+      "verifier": "Vérificateur",
+      "field_agent": "Agent de terrain"
     },
     "status": "Statut",
     "active": "Actif",

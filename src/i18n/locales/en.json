@@ -314,9 +314,9 @@
     "password": "Temporary Password",
     "role": "Role",
     "roles": {
-      "admin": "Admin",
-      "clerk": "Clerk",
-      "archivist": "Archivist"
+      "admin": "Administrator",
+      "verifier": "Verifier",
+      "field_agent": "Field Agent"
     },
     "status": "Status",
     "active": "Active",

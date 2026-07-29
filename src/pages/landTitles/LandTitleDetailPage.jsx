@@ -213,9 +213,9 @@ export default function LandTitleDetailPage() {
 
   if (!record && !loading) return null;
 
-  const canEdit = ['admin', 'clerk'].includes(user?.role);
+  const canEdit = ['admin', 'verifier'].includes(user?.role);
   const canDelete = user?.role === 'admin';
-  const canSurvey = ['admin', 'clerk'].includes(user?.role);
+  const canSurvey = ['admin', 'verifier'].includes(user?.role);
   const transferTypeLabel = (type) => t(`landTitle.transferTypes.${type}`, type);
 
   return (

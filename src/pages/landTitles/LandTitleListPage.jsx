@@ -131,7 +131,7 @@ export default function LandTitleListPage() {
       ? <span className="badge badge-yellow ml-1">{t('landTitle.previousOwner')}</span>
       : null;
 
-  const canEdit = ['admin', 'clerk'].includes(user?.role);
+  const canEdit = ['admin', 'verifier'].includes(user?.role);
   const canCreate = canEdit;
   const canDelete = user?.role === 'admin';
 
@@ -193,7 +193,7 @@ export default function LandTitleListPage() {
             value={arrFilter}
             onChange={(e) => setArrFilter(e.target.value)}
             placeholder={t('landTitle.arrondissement')}
-            className="input-field w-48 text-sm"
+            className="input-field w-full sm:w-48 text-sm"
           />
           <button onClick={handleReset} className="btn-secondary text-sm">{t('common.reset')}</button>
         </div>
@@ -207,7 +207,8 @@ export default function LandTitleListPage() {
         ) : (
           <>
             <p className="text-xs text-gray-500 px-4 pt-3 pb-2">{total} record(s)</p>
-            <div className="overflow-x-auto">
+            {/* Desktop table */}
+            <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-sm">
                 <thead className="bg-gray-50 border-b border-gray-200">
                   <tr>
@@ -237,6 +238,22 @@ export default function LandTitleListPage() {
                   ))}
                 </tbody>
               </table>
+            </div>
+            {/* Mobile card list */}
+            <div className="md:hidden divide-y divide-gray-100">
+              {records.map((rec) => (
+                <div key={rec._id} className="px-4 py-3 space-y-1">
+                  <div className="flex items-center justify-between">
+                    <span className="font-mono text-xs font-semibold text-[#005730]">{rec.titleNumber}</span>
+                    {statusBadge(rec.currentStatus)}
+                  </div>
+                  <p className="text-sm font-medium text-gray-900">{rec.ownerName}</p>
+                  <div className="flex items-center justify-between text-xs text-gray-500">
+                    <span className="capitalize">{rec.landType ? t(`landTitle.landTypeOptions.${rec.landType}`) : ''} {rec.division || rec.arrondissement ? `• ${rec.division || rec.arrondissement}` : ''}</span>
+                    <ActionMenu rec={rec} canEdit={canEdit} canDelete={canDelete} onDelete={handleDelete} deletingId={deletingId} />
+                  </div>
+                </div>
+              ))}
             </div>
             {pages > 1 && (
               <div className="flex items-center justify-between px-4 py-3 border-t border-gray-100">

@@ -6,7 +6,7 @@ import PageLoader from './PageLoader';
  * Wraps a route — redirects to /login if not authenticated.
  * Optionally accepts:
  * - roles: allowed user roles
- * - institutions: allowed institutions; users with institution='both' pass.
+ * - institutions: allowed institutions (single-institution deployment — always 'land_tenure').
  */
 export default function ProtectedRoute({ children, roles, institutions }) {
   const { user, loading } = useAuth();
@@ -24,7 +24,7 @@ export default function ProtectedRoute({ children, roles, institutions }) {
     return <Navigate to="/dashboard" replace />;
   }
 
-  if (institutions && user.institution !== 'both' && !institutions.includes(user.institution)) {
+  if (institutions && !institutions.includes(user.institution)) {
     return <Navigate to="/dashboard" replace />;
   }
 

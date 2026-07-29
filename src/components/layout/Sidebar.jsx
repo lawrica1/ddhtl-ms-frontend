@@ -23,7 +23,7 @@ const NavItem = ({ to, label, icon, badge, forceActive = false, end = false }) =
   </NavLink>
 );
 
-export default function Sidebar({ queueCount = 0 }) {
+export default function Sidebar({ queueCount = 0, onClose }) {
   const { t } = useTranslation();
   const { user, logout } = useAuth();
   const navigate = useNavigate();
@@ -37,42 +37,53 @@ export default function Sidebar({ queueCount = 0 }) {
     navigate('/login');
   };
 
+  const handleNavClick = () => {
+    // Close sidebar on mobile after navigation
+    if (onClose) onClose();
+  };
+
   const isAdmin = user?.role === 'admin';
-  const isAdminOrClerk = ['admin', 'clerk'].includes(user?.role);
-  const isAdminOrArchivist = ['admin', 'archivist'].includes(user?.role);
+  const isAdminOrVerifier = ['admin', 'verifier'].includes(user?.role);
+  const isAdminOrFieldAgent = ['admin', 'field_agent'].includes(user?.role);
 
-  const isLandTenure = user?.institution === 'land_tenure' || user?.institution === 'both';
-  const isAdminBoth = user?.institution === 'both';
-
-  const institutionLabel = isAdminBoth
-    ? 'System Administration'
-    : isLandTenure
-    ? 'Regional Land Tenure Office'
-    : 'Civil Status Office';
+  // Single-institution deployment — every account belongs to the Land Tenure registry.
+  const isLandTenure = true;
+  const institutionLabel = isAdmin ? 'System Administration' : 'Regional Land Tenure Office';
 
   return (
     <aside className="w-64 flex-shrink-0 bg-[#006B3F] flex flex-col h-full">
-      <div className="px-4 py-5 border-b border-white/10">
-        <h1 className="text-white font-bold text-lg leading-tight">DDHTL-MS</h1>
-        <p className="text-blue-200 text-xs mt-0.5">{institutionLabel}</p>
+      <div className="px-4 py-5 border-b border-white/10 flex items-center justify-between">
+        <div>
+          <h1 className="text-white font-bold text-lg leading-tight">DDHTL-MS</h1>
+          <p className="text-blue-200 text-xs mt-0.5">{institutionLabel}</p>
+        </div>
+        {onClose && (
+          <button
+            onClick={onClose}
+            className="md:hidden w-8 h-8 flex items-center justify-center rounded-lg text-white/70 hover:text-white hover:bg-white/10"
+            aria-label="Close menu"
+          >
+            ✕
+          </button>
+        )}
       </div>
 
-      <nav className="overflow-y-auto px-3 py-4 space-y-1">
+      <nav className="overflow-y-auto px-3 py-4 space-y-1" onClick={handleNavClick}>
         <NavItem to="/dashboard" label={t('nav.dashboard')} icon="🏠" />
 
         {isLandTenure && (
           <NavItem to="/land-titles" label={t('nav.landTitles')} icon="🏡" end />
         )}
 
-        {isLandTenure && isAdminOrClerk && (
+        {isLandTenure && isAdminOrVerifier && (
           <NavItem to="/land-titles/new" label={t('nav.generator')} icon="📄" forceActive={onTemplatePage} />
         )}
 
-        {isLandTenure && isAdminOrClerk && (
+        {isLandTenure && isAdminOrVerifier && (
           <NavItem to="/survey-tasks" label={t('nav.surveyTasks')} icon="📐" />
         )}
 
-        {isAdminOrArchivist && (
+        {isAdminOrFieldAgent && (
           <NavItem
             to="/htr/upload"
             label={t('nav.htrUpload')}

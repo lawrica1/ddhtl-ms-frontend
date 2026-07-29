@@ -1,4 +1,10 @@
-import { Routes, Route, Navigate } from 'react-router-dom';
+import {
+  RouterProvider,
+  createBrowserRouter,
+  createRoutesFromElements,
+  Route,
+  Navigate,
+} from 'react-router-dom';
 import ProtectedRoute from './components/common/ProtectedRoute';
 import PageLoader from './components/common/PageLoader';
 import Layout from './components/layout/Layout';
@@ -27,9 +33,9 @@ import ReportsPage from './pages/reports/ReportsPage';
 import SubmissionBookPage from './pages/submissionBook/SubmissionBookPage';
 import CourtFreezePage from './pages/courtFreeze/CourtFreezePage';
 
-function AppRoutes() {
-  return (
-    <Routes>
+const router = createBrowserRouter(
+  createRoutesFromElements(
+    <>
       {/* Public */}
       <Route path="/login" element={<LoginPage />} />
       <Route path="/signup" element={<SignupPage />} />
@@ -60,7 +66,7 @@ function AppRoutes() {
         <Route
           path="land-titles/new"
           element={
-            <ProtectedRoute roles={['admin', 'clerk']} institutions={['land_tenure']}>
+            <ProtectedRoute roles={['admin', 'verifier']} institutions={['land_tenure']}>
               <LandTitleTemplatePage />
             </ProtectedRoute>
           }
@@ -68,7 +74,7 @@ function AppRoutes() {
         <Route
           path="land-titles/template"
           element={
-            <ProtectedRoute roles={['admin', 'clerk']} institutions={['land_tenure']}>
+            <ProtectedRoute roles={['admin', 'verifier']} institutions={['land_tenure']}>
               <LandTitleTemplatePage />
             </ProtectedRoute>
           }
@@ -76,7 +82,7 @@ function AppRoutes() {
         <Route
           path="land-titles/:id/template"
           element={
-            <ProtectedRoute roles={['admin', 'clerk']} institutions={['land_tenure']}>
+            <ProtectedRoute roles={['admin', 'verifier']} institutions={['land_tenure']}>
               <LandTitleTemplatePage />
             </ProtectedRoute>
           }
@@ -92,7 +98,7 @@ function AppRoutes() {
         <Route
           path="land-titles/:id/edit"
           element={
-            <ProtectedRoute roles={['admin', 'clerk']} institutions={['land_tenure']}>
+            <ProtectedRoute roles={['admin', 'verifier']} institutions={['land_tenure']}>
               <LandTitleFormPage />
             </ProtectedRoute>
           }
@@ -100,7 +106,7 @@ function AppRoutes() {
         <Route
           path="land-titles/:id/transfer"
           element={
-            <ProtectedRoute roles={['admin', 'clerk']} institutions={['land_tenure']}>
+            <ProtectedRoute roles={['admin', 'verifier']} institutions={['land_tenure']}>
               <OwnershipTransferPage />
             </ProtectedRoute>
           }
@@ -108,7 +114,7 @@ function AppRoutes() {
         <Route
           path="land-titles/certificate"
           element={
-            <ProtectedRoute roles={['admin', 'clerk']} institutions={['land_tenure']}>
+            <ProtectedRoute roles={['admin', 'verifier']} institutions={['land_tenure']}>
               <CertificateOfOwnershipPage />
             </ProtectedRoute>
           }
@@ -116,7 +122,7 @@ function AppRoutes() {
         <Route
           path="land-titles/:id/certificate"
           element={
-            <ProtectedRoute roles={['admin', 'clerk']} institutions={['land_tenure']}>
+            <ProtectedRoute roles={['admin', 'verifier']} institutions={['land_tenure']}>
               <CertificateOfOwnershipPage />
             </ProtectedRoute>
           }
@@ -124,7 +130,7 @@ function AppRoutes() {
         <Route
           path="land-titles/:id/survey-report"
           element={
-            <ProtectedRoute roles={['admin', 'clerk']} institutions={['land_tenure']}>
+            <ProtectedRoute roles={['admin', 'verifier']} institutions={['land_tenure']}>
               <CadastralSurveyReportPage />
             </ProtectedRoute>
           }
@@ -134,7 +140,7 @@ function AppRoutes() {
         <Route
           path="survey-tasks"
           element={
-            <ProtectedRoute roles={['admin', 'clerk']} institutions={['land_tenure']}>
+            <ProtectedRoute roles={['admin', 'verifier']} institutions={['land_tenure']}>
               <WorkflowTasksPage />
             </ProtectedRoute>
           }
@@ -144,7 +150,7 @@ function AppRoutes() {
         <Route
           path="htr/upload"
           element={
-            <ProtectedRoute roles={['admin', 'archivist']}>
+            <ProtectedRoute roles={['admin', 'field_agent']}>
               <HTRUploadPage />
             </ProtectedRoute>
           }
@@ -185,7 +191,7 @@ function AppRoutes() {
         <Route
           path="submission-book"
           element={
-            <ProtectedRoute roles={['admin', 'clerk', 'archivist']} institutions={['land_tenure']}>
+            <ProtectedRoute roles={['admin', 'verifier', 'field_agent']} institutions={['land_tenure']}>
               <SubmissionBookPage />
             </ProtectedRoute>
           }
@@ -197,9 +203,14 @@ function AppRoutes() {
 
       {/* Catch-all */}
       <Route path="*" element={<Navigate to="/dashboard" replace />} />
-    </Routes>
-  );
-}
+    </>
+  ),
+  {
+    future: {
+      v7_relativeSplatPath: true,
+    },
+  }
+);
 
 export default function App() {
   const { initializing } = useAuthContext();
@@ -211,7 +222,11 @@ export default function App() {
   return (
     <>
       <PWAPrompts />
-      <AppRoutes />
+      <RouterProvider
+        router={router}
+        fallbackElement={<PageLoader message="Loading..." />}
+        future={{ v7_startTransition: true }}
+      />
     </>
   );
 }

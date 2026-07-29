@@ -5,7 +5,7 @@ import { useOfflineQueue } from '../../hooks/useOfflineQueue';
 import { usePWAInstall } from '../../hooks/usePWAInstall';
 import { useNotificationCount } from '../../hooks/useNotificationCount';
 
-export default function Header() {
+export default function Header({ onMenuToggle }) {
   const { t } = useTranslation();
   const { lang, switchLanguage } = useLanguage();
   const { isOnline } = useOfflineQueue({ processOnReconnect: false });
@@ -13,7 +13,20 @@ export default function Header() {
   const { unreadCount } = useNotificationCount();
 
   return (
-    <header className="bg-white border-b border-gray-200 px-4 md:px-6 py-3 flex items-center justify-end gap-3 flex-shrink-0">
+    <header className="bg-white border-b border-gray-200 px-4 md:px-6 py-3 flex items-center gap-3 flex-shrink-0">
+      {/* Hamburger menu — mobile only */}
+      <button
+        onClick={onMenuToggle}
+        className="md:hidden w-9 h-9 flex items-center justify-center rounded-lg hover:bg-gray-100 text-gray-600"
+        aria-label="Open menu"
+      >
+        <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+          <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+        </svg>
+      </button>
+
+      <div className="flex-1" />
+      
       <div
         className="flex items-center gap-1.5 text-xs font-medium"
         title={isOnline ? t('common.pwa.online') : t('common.offline')}

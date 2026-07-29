@@ -29,7 +29,7 @@ export default function SignupPage() {
     trigger,
     formState: { errors, isSubmitting },
   } = useForm({
-    defaultValues: { preferredLanguage: 'en', institution: 'civil_status' },
+    defaultValues: { preferredLanguage: 'en', institution: 'land_tenure' },
     mode: 'onTouched',
   });
 
@@ -164,23 +164,7 @@ export default function SignupPage() {
           {/* ── Step 2: Setup ── */}
           {step === 2 && (
             <div className="space-y-4">
-              <div>
-                <label className="label">{t('auth.institution')} *</label>
-                <div className="grid grid-cols-2 gap-3">
-                  {[
-                    { value: 'civil_status', icon: '📜', label: 'Civil Status Office' },
-                    { value: 'land_tenure',  icon: '🏡', label: 'Land Tenure Office' },
-                  ].map(({ value, icon, label }) => (
-                    <label key={value}
-                      className={`flex flex-col items-center gap-2 p-4 rounded-xl border-2 cursor-pointer transition-colors
-                        ${watch('institution') === value ? 'border-[#006B3F] bg-[#f0fdf6]' : 'border-gray-200 hover:border-gray-300'}`}>
-                      <input type="radio" value={value} {...register('institution', { required: true })} className="sr-only" />
-                      <span className="text-2xl">{icon}</span>
-                      <span className="text-xs font-medium text-gray-700 text-center">{label}</span>
-                    </label>
-                  ))}
-                </div>
-              </div>
+              <input type="hidden" value="land_tenure" {...register('institution')} />
               <div>
                 <label className="label">{t('auth.preferredLanguage')}</label>
                 <div className="grid grid-cols-2 gap-3">
